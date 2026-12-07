@@ -4,6 +4,8 @@ Draw Point adds a small bow draw bar below the crosshair in Fallout 76. It fills
 
 Draw Point recognizes regular and compound bows, including Burning Love. Press **F9** to switch between first- and third-person timing profiles after changing camera view. Third-person timing is selected at startup.
 
+Download it from [Nexus Mods](https://www.nexusmods.com/fallout76/mods/4619) or the [GitHub Releases](https://github.com/jmusick/draw-point/releases).
+
 ## Install
 
 1. Install [HUD Mod Loader](https://www.nexusmods.com/fallout76/mods/3144) and [xScal](https://www.nexusmods.com/fallout76/mods/4183) with the [Address Library](https://www.nexusmods.com/fallout76/mods/4298) for your game build. Draw Point reads the equipped weapon's keywords from xScal's inventory provider. xScal 0.5.39 and a current Address Library provide it.

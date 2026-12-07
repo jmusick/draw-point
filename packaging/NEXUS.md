@@ -1,6 +1,6 @@
 # Nexus Mods listing
 
-The text for the Draw Point page on https://www.nexusmods.com/fallout76. Keep it in step with
+The text for the Draw Point page, https://www.nexusmods.com/fallout76/mods/4619. Keep it in step with
 `packaging/README.txt` and the README when the install steps, timings or settings change.
 
 ## Mod name
