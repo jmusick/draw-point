@@ -1,3 +1,6 @@
+# Builds dist\DrawPoint.ba2 from src\scripts\DrawPoint.as. Run .\package.ps1 next for the release zip.
+# Needs Python 3 and JPEXS Free Flash Decompiler (its bundled AS3 compiler does the compiling).
+# -Ffdec takes ffdec-cli.exe or, with Java on PATH, ffdec.jar.
 param(
     [string]$Ffdec = 'C:\Program Files (x86)\FFDec\ffdec-cli.exe'
 )
@@ -33,7 +36,4 @@ python -I tools\ba2.py pack $archive "Interface/DrawPoint.swf=$movie"
 if ($LASTEXITCODE) { throw 'Could not package the BA2 archive.' }
 python -I tools\ba2.py list $archive
 if ($LASTEXITCODE) { throw 'Could not read the packaged BA2 archive.' }
-
-$release = 'dist\DrawPoint.zip'
-Compress-Archive -LiteralPath $archive, 'README.md' -DestinationPath $release -Force
-Write-Host "Built $release"
+Write-Host "Built $archive"

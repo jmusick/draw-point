@@ -13,6 +13,9 @@ package
 
    public class DrawPoint extends MovieClip
    {
+      // The release version. package.ps1 names the zip after it, and the Release workflow
+      // requires a pushed vX.Y.Z tag to match it.
+      public static const BUILD:String = "0.1.0";
       private static const SETTINGS_STORE:String = "drawpoint_settings";
       private static const SHOT_STORE:String = "drawpoint_shots";
       private static const SHOT_LIMIT:int = 300;

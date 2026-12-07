@@ -36,4 +36,12 @@ Run `python -I tools\shot_report.py <path to drawpoint_shots.json>` to summarize
 
 ## Build
 
-Install Python 3 and JPEXS Free Flash Decompiler. Run `.\build.ps1` to build `dist\DrawPoint.ba2` and `dist\DrawPoint.zip`. Pass `-Ffdec` to use another JPEXS CLI executable or jar. The skeleton and BA2 helpers are from Price Scout.
+Install Python 3 and JPEXS Free Flash Decompiler. Run `.\build.ps1` to build `dist\DrawPoint.ba2`. Pass `-Ffdec` to use another JPEXS CLI executable or, with Java on PATH, `ffdec.jar`. The skeleton and BA2 helpers are from Price Scout.
+
+## Releases and Nexus Mods
+
+Run `.\package.ps1` after `.\build.ps1` to pack `dist\DrawPoint-<BUILD>.zip`, the file that goes on Nexus Mods. It holds `DrawPoint.ba2` and `DrawPoint_README.txt` (from `packaging\README.txt`, with the install steps and settings for players) at its root, so the archive root is the game's `Data` folder. The version is `DrawPoint.BUILD` in `src\scripts\DrawPoint.as`. `packaging\NEXUS.md` keeps the Nexus Mods page text.
+
+Pushing a `vX.Y.Z` tag (for example with `/release`) runs the Release workflow. It checks that the tag matches `DrawPoint.BUILD`, builds and packages on a Windows runner with a pinned JPEXS, and publishes a GitHub Release with the zip attached, through the shared [jmusick/ci](https://github.com/jmusick/ci) release workflow. Download the zip from the release and upload it to the mod's Files tab on Nexus Mods with the same version.
+
+The CI workflow runs the jmusick/ci baseline (secret scan) and the same build on every push to `main` and every pull request, and keeps the zip as a workflow artifact for 7 days.
