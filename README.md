@@ -1,0 +1,39 @@
+# Draw Point
+
+Draw Point adds a small bow draw bar below the crosshair in Fallout 76. It fills while you hold Attack. The amber tick marks an estimated early release and the bar turns green at estimated full charge. Release Attack to hide the bar.
+
+Draw Point recognizes regular and compound bows, including Burning Love. Press **F9** to switch between first- and third-person timing profiles after changing camera view. Third-person timing is selected at startup.
+
+## Install
+
+1. Install [HUD Mod Loader](https://www.nexusmods.com/fallout76/mods/3144) and [xScal](https://www.nexusmods.com/fallout76/mods/4183) with the [Address Library](https://www.nexusmods.com/fallout76/mods/4298) for your game build. Draw Point reads the equipped weapon's keywords from xScal's inventory provider. xScal 0.5.39 and a current Address Library provide it.
+2. Copy `DrawPoint.ba2` into the game's `Data` folder.
+3. Add `DrawPoint.ba2` to your existing `[Archive]` list in `Fallout76Custom.ini` or `Project76Custom.ini` in `Documents\My Games\Fallout 76`. Use the same list as your HUD loader and put Draw Point before the loader. Keep any other archive entries.
+4. Add `DrawPoint` on its own line in `Data\hudmodloader.ini`. Restart Fallout 76.
+
+To uninstall, remove the archive and its two INI entries. The settings file can also be removed.
+
+## Timing and controls
+
+Draw Point measures the time since it observed the Attack button go down. The game controls the actual draw and firing. The bar can lead the animation if the previous shot is still recovering or an action interrupts the draw. First- and third-person profiles can use different early-release times.
+
+| Bow | Third-person early tick | First-person early tick | Full charge |
+| --- | --- | --- | --- |
+| Regular | 670 ms | 1,270 ms | 1,400 ms |
+| Compound | 760 ms | Off | 2,000 ms |
+
+The early tick marks the shortest hold that fires an arrow. Releasing before it cancels the draw. Holding past it adds power until full charge. The full-charge times come from the game's bow records, which also set a minimum of 30% power per shot for the regular bow and 50% for the compound bow.
+
+The third-person compound tick was measured in game with Burning Love. Holds up to 664 ms never fired, and holds of 762 ms or more always fired. The regular-bow ticks are still estimates, and the first-person compound tick starts disabled until it is measured.
+
+After Draw Point first loads, edit `Data\modsdata\drawpoint_settings.json` with the game closed to adjust timing or match a remapped button. All durations are in milliseconds. Zero disables an early tick. `attackKey` and `profileKey` use [Windows virtual-key codes](https://learn.microsoft.com/en-us/windows/win32/inputdev/virtual-key-codes). The defaults are left mouse button (1) and F9 (120). Set `firstPerson` to 1 to start with first-person timing. The F9 selection lasts for the current HUD session. This release reads mouse and keyboard buttons.
+
+## Shot log
+
+Set `logShots` to 1 in the settings file to record your bow shots in `Data\modsdata\drawpoint_shots.json`. Draw Point adds the setting with logging off when it creates a new settings file. With an older settings file, add the line `"logShots": 1,` yourself. Each entry records the time, weapon, camera profile, hold time and the timing in use. It also records whether an arrow was spent and the targeted enemy's health from the HUD meter for 2.5 seconds after release. The log keeps the latest 300 shots across sessions.
+
+Run `python -I tools\shot_report.py <path to drawpoint_shots.json>` to summarize it. The report shows the fire threshold for each weapon and camera, checks the early tick against it, and lists damage by draw strength. Other players' damage, damage over time and critical hits also move the health meter, so compare repeated shots on the same target.
+
+## Build
+
+Install Python 3 and JPEXS Free Flash Decompiler. Run `.\build.ps1` to build `dist\DrawPoint.ba2` and `dist\DrawPoint.zip`. Pass `-Ffdec` to use another JPEXS CLI executable or jar. The skeleton and BA2 helpers are from Price Scout.

@@ -1,0 +1,657 @@
+package
+{
+   import flash.display.DisplayObject;
+   import flash.display.DisplayObjectContainer;
+   import flash.display.MovieClip;
+   import flash.display.Shape;
+   import flash.events.Event;
+   import flash.text.TextField;
+   import flash.text.TextFormat;
+   import flash.utils.getDefinitionByName;
+   import flash.utils.getQualifiedClassName;
+   import flash.utils.getTimer;
+
+   public class DrawPoint extends MovieClip
+   {
+      private static const SETTINGS_STORE:String = "drawpoint_settings";
+      private static const SHOT_STORE:String = "drawpoint_shots";
+      private static const SHOT_LIMIT:int = 300;
+      private static const SHOT_WATCH_MS:int = 2500;
+      private static const AMMO_CHECK_MS:int = 1200;
+      private static const HUD_MODE:String = "HUDModeData";
+      private static const RIGHT_METERS:String = "HUDRightMetersData";
+      private static const BOW_GRIP:uint = 0x00013CEA;
+      private static const COMPOUND_BOW:uint = 0x0010DC2E;
+      private static const BOW_TYPE:uint = 0x0017F4FB;
+      private static const ITEMS_KEY:String = '"items":[';
+      private static const EQUIP_KEY:String = '"equipState":';
+      private static const KEYWORDS_KEY:String = '"keywords":[';
+      private static const HANDLE_KEY:String = '"handle":';
+      private static const INVENTORY_POLL_MS:int = 400;
+      private static const PROFILE_NOTICE_MS:int = 1400;
+      private static const BAR_WIDTH:int = 132;
+      private static const BAR_HEIGHT:int = 6;
+      private static const BAR_Y:int = 587;
+
+      public var isReloadable:Boolean = false;
+
+      private var settings:Object = {
+         attackKey: 1,
+         profileKey: 120,
+         firstPerson: 0,
+         bowFullMs: 1400,
+         compoundFullMs: 2000,
+         bowEarlyThirdMs: 670,
+         bowEarlyFirstMs: 1270,
+         compoundEarlyThirdMs: 760,
+         compoundEarlyFirstMs: 0,
+         logShots: 0
+      };
+
+      private var gameHUD:Object;
+      private var dataManager:Object;
+      private var codeObject:Object;
+      private var bar:Shape = new Shape();
+      private var notice:TextField = new TextField();
+      private var hudMode:String = "";
+      private var sheathed:Boolean;
+      private var firstPerson:Boolean;
+      private var attackWasDown:Boolean = true;
+      private var profileWasDown:Boolean = true;
+      private var nextPoll:int;
+      private var nextConnect:int;
+      private var noticeUntil:int;
+      private var bowHandle:Number;
+      private var bowType:int;
+      private var drawStart:int = -1;
+      private var earlyMs:int;
+      private var fullMs:int;
+      private var lastBarWidth:int = -1;
+      private var lastEarlyReached:Boolean;
+      private var bowName:String = "";
+      private var shotLines:Array;
+      private var shotSession:String;
+      private var shot:Object;
+      private var enemyMeter:Object;
+      private var nextMeterSearch:int;
+      private var lastFrameAt:int;
+
+      public function DrawPoint()
+      {
+         mouseEnabled = false;
+         mouseChildren = false;
+         bar.x = 960;
+         bar.y = BAR_Y;
+         bar.visible = false;
+         addChild(bar);
+
+         notice.defaultTextFormat = new TextFormat("$MAIN_Font", 18, 0xF4EDD8, true, null, null, null, null, "center");
+         notice.x = 830;
+         notice.y = BAR_Y + 12;
+         notice.width = 260;
+         notice.height = 28;
+         notice.selectable = false;
+         notice.visible = false;
+         addChild(notice);
+
+         addEventListener(Event.ADDED_TO_STAGE, onAddedToStage);
+         addEventListener(Event.REMOVED_FROM_STAGE, onRemovedFromStage);
+      }
+
+      private function onAddedToStage(event:Event):void
+      {
+         gameHUD = stage.getChildAt(0);
+         if (getQualifiedClassName(gameHUD) != "HUDMenu")
+         {
+            return;
+         }
+
+         dataManager = getDefinitionByName("Shared.AS3.Data.BSUIDataManager");
+         dataManager.Subscribe(HUD_MODE, onHUDMode);
+         dataManager.Subscribe(RIGHT_METERS, onRightMeters);
+         onHUDMode(dataManager.GetDataFromClient(HUD_MODE));
+         onRightMeters(dataManager.GetDataFromClient(RIGHT_METERS));
+         addEventListener(Event.ENTER_FRAME, onFrame);
+      }
+
+      private function onRemovedFromStage(event:Event):void
+      {
+         removeEventListener(Event.ENTER_FRAME, onFrame);
+         if (dataManager != null)
+         {
+            dataManager.Unsubscribe(HUD_MODE, onHUDMode);
+            dataManager.Unsubscribe(RIGHT_METERS, onRightMeters);
+         }
+         // xScal key registrations are process-wide and may be shared with other widgets.
+         gameHUD = null;
+         dataManager = null;
+         codeObject = null;
+         resetDraw();
+         notice.visible = false;
+         noticeUntil = 0;
+      }
+
+      private function onHUDMode(event:Object):void
+      {
+         hudMode = event != null && event.data != null ? String(event.data.hudMode) : "";
+         if (!playing())
+         {
+            resetDraw();
+            noticeUntil = 0;
+            notice.visible = false;
+            nextPoll = 0;
+         }
+      }
+
+      private function onRightMeters(event:Object):void
+      {
+         sheathed = event != null && event.data != null && event.data.currentWeaponSheathed == true;
+         if (sheathed)
+         {
+            resetDraw();
+         }
+      }
+
+      private function playing():Boolean
+      {
+         return hudMode == "All" || hudMode == "IronSights" || hudMode == "VATS" || hudMode == "ActivateTypeMode";
+      }
+
+      private function connect(now:int):Boolean
+      {
+         if (now < nextConnect)
+         {
+            return false;
+         }
+         nextConnect = now + 500;
+         var candidate:Object = "__SFCodeObj" in gameHUD ? gameHUD.__SFCodeObj : null;
+         if (candidate == null || !("modStorage" in candidate) || candidate.modStorage == null)
+         {
+            return false;
+         }
+         readSettings(candidate);
+         if (candidate.call("Input.RegisterKey", uint(settings.attackKey)) != true ||
+             candidate.call("Input.RegisterKey", uint(settings.profileKey)) != true)
+         {
+            return false;
+         }
+         attackWasDown = candidate.call("Input.IsKeyPressed", uint(settings.attackKey)) == true;
+         profileWasDown = candidate.call("Input.IsKeyPressed", uint(settings.profileKey)) == true;
+         firstPerson = settings.firstPerson == 1;
+         codeObject = candidate;
+         if (settings.logShots == 1 && shotLines == null)
+         {
+            loadShotLog();
+         }
+         return true;
+      }
+
+      private function onFrame(event:Event):void
+      {
+         var now:int = getTimer();
+         if (codeObject == null && !connect(now))
+         {
+            return;
+         }
+
+         var attackDown:Boolean = codeObject.call("Input.IsKeyPressed", uint(settings.attackKey)) == true;
+         var attackPressed:Boolean = attackDown && !attackWasDown;
+         attackWasDown = attackDown;
+         var profileDown:Boolean = codeObject.call("Input.IsKeyPressed", uint(settings.profileKey)) == true;
+         var profilePressed:Boolean = profileDown && !profileWasDown;
+         profileWasDown = profileDown;
+
+         if (!playing())
+         {
+            return;
+         }
+
+         if (profilePressed)
+         {
+            firstPerson = !firstPerson;
+            resetDraw();
+            notice.text = firstPerson ? "First-person timing" : "Third-person timing";
+            noticeUntil = now + PROFILE_NOTICE_MS;
+         }
+         notice.visible = now < noticeUntil;
+
+         if (sheathed)
+         {
+            return;
+         }
+         if (attackPressed || (drawStart >= 0 && now >= nextPoll))
+         {
+            refreshBow();
+            nextPoll = now + INVENTORY_POLL_MS;
+         }
+         if (shotLines != null)
+         {
+            logShot(now, attackDown, attackPressed);
+         }
+         if (!attackDown)
+         {
+            resetDraw();
+            return;
+         }
+         if (attackPressed && bowType != 0)
+         {
+            startDraw(now);
+         }
+         if (drawStart >= 0)
+         {
+            renderBar(now - drawStart);
+         }
+      }
+
+      private function refreshBow():void
+      {
+         // xScal 0.5.39 cannot return the inventory as an AS3 object (Game.GetAS3Object fails to
+         // dispatch), so Game.GetInventory's JSON text is read instead. A full parse of the
+         // roughly 90 KB reply takes over a second in the game's Scaleform runtime, so this scans
+         // the text with native indexOf and reads only the keyword arrays of equipped items.
+         var reply:* = codeObject.call("Game.GetInventory");
+         if (!(reply is String))
+         {
+            return;
+         }
+         var text:String = reply as String;
+         if (text.indexOf(ITEMS_KEY) < 0)
+         {
+            // A pending or error reply keeps the last known weapon until the provider is ready.
+            return;
+         }
+
+         var handle:Number = 0;
+         var type:int = 0;
+         var previous:int = 0;
+         var at:int = text.indexOf(EQUIP_KEY);
+         while (at >= 0)
+         {
+            var next:int = text.indexOf(EQUIP_KEY, at + EQUIP_KEY.length);
+            // Each item has one equipState, so its keywords lie before the next item's equipState.
+            if (text.charAt(at + EQUIP_KEY.length) != "0")
+            {
+               var list:int = text.indexOf(KEYWORDS_KEY, at);
+               if (list >= 0 && (next < 0 || list < next))
+               {
+                  var close:int = text.indexOf("]", list);
+                  var ids:Array = text.substring(list + KEYWORDS_KEY.length, close).split(",");
+                  var bowTyped:Boolean = false;
+                  var bowGrip:Boolean = false;
+                  var compound:Boolean = false;
+                  for each (var entry:String in ids)
+                  {
+                     var id:uint = uint(Number(entry));
+                     bowTyped = bowTyped || id == BOW_TYPE;
+                     bowGrip = bowGrip || id == BOW_GRIP;
+                     compound = compound || id == COMPOUND_BOW;
+                  }
+                  // Crossbows share the weapon-type keyword but use a different grip.
+                  if (bowTyped && bowGrip)
+                  {
+                     // xScal writes an item's handle before its equipState.
+                     var handleAt:int = text.lastIndexOf(HANDLE_KEY, at);
+                     handle = handleAt > previous ? Number(text.substring(handleAt + HANDLE_KEY.length, text.indexOf(",", handleAt))) : 1;
+                     type = compound ? 2 : 1;
+                     var nameAt:int = text.lastIndexOf('"name":"', at);
+                     bowName = nameAt > previous ? text.substring(nameAt + 8, text.indexOf('",', nameAt + 8)) : "";
+                     break;
+                  }
+               }
+            }
+            previous = at;
+            at = next;
+         }
+
+         if (handle != bowHandle || type != bowType)
+         {
+            resetDraw();
+            bowHandle = handle;
+            bowType = type;
+         }
+      }
+
+      // Optional shot log (logShots = 1) for checking the timing defaults against real play. Each bow
+      // press records the hold time, whether an arrow left the bow, and the targeted enemy's health.
+      private function loadShotLog():void
+      {
+         shotLines = [];
+         var stored:* = codeObject.modStorage.load(SHOT_STORE);
+         if (stored is String)
+         {
+            // One shot per line keeps old entries reusable without parsing them.
+            for each (var line:String in String(stored).split("\n"))
+            {
+               if (line.charAt(0) == "{")
+               {
+                  shotLines.push(line.charAt(line.length - 1) == "," ? line.substr(0, line.length - 1) : line);
+               }
+            }
+         }
+         shotSession = clockTime();
+      }
+
+      private function logShot(now:int, attackDown:Boolean, attackPressed:Boolean):void
+      {
+         var frameMs:int = lastFrameAt > 0 ? now - lastFrameAt : 0;
+         lastFrameAt = now;
+         if (enemyMeter == null && now >= nextMeterSearch)
+         {
+            nextMeterSearch = now + 2000;
+            enemyMeter = findMeter(gameHUD as DisplayObjectContainer, 0);
+         }
+
+         if (shot != null && shot.holdMs == null)
+         {
+            if (attackDown)
+            {
+               shot.frames++;
+               shot.frameTotal += frameMs;
+               shot.slowestFrameMs = Math.max(shot.slowestFrameMs, frameMs);
+               return;
+            }
+            shot.holdMs = now - shot.pressAt;
+            shot.releaseAt = now;
+            shot.avgFrameMs = Math.round(shot.frameTotal / Math.max(1, shot.frames));
+            shot.target = enemyName();
+            shot.healthAtRelease = enemyHealth();
+            shot.healthChanges = [];
+            shot.lastHealth = shot.healthAtRelease;
+            return;
+         }
+         if (shot != null)
+         {
+            var since:int = now - shot.releaseAt;
+            var health:Number = enemyHealth();
+            if (health != shot.lastHealth)
+            {
+               shot.healthChanges.push([since, health]);
+               shot.lastHealth = health;
+            }
+            if (shot.ammoAfter == null && since >= AMMO_CHECK_MS)
+            {
+               shot.ammoAfter = equippedCounts();
+            }
+            if (since >= SHOT_WATCH_MS || attackPressed)
+            {
+               finishShot();
+            }
+         }
+         if (attackPressed && bowType != 0)
+         {
+            shot = {
+               session: shotSession, at: clockTime(), weapon: bowName, bow: bowType == 2 ? "compound" : "regular",
+               firstPerson: firstPerson, pressAt: now, frames: 0, frameTotal: 0,
+               slowestFrameMs: 0, healthAtPress: enemyHealth(), ammoBefore: equippedCounts()
+            };
+         }
+      }
+
+      private function finishShot():void
+      {
+         var after:Object = shot.ammoAfter != null ? shot.ammoAfter : equippedCounts();
+         var spent:Object = {};
+         var fired:Boolean = false;
+         for (var name:String in shot.ammoBefore)
+         {
+            var change:Number = Number(shot.ammoBefore[name]) - Number(name in after ? after[name] : 0);
+            if (change != 0)
+            {
+               spent[name] = change;
+               fired = fired || change > 0;
+            }
+         }
+         shot.ammoSpent = spent;
+         shot.fired = fired;
+         if (shot.healthAtRelease < 0 && shot.healthChanges.length == 0)
+         {
+            delete shot.healthChanges;
+         }
+         for each (var field:String in ["pressAt", "releaseAt", "frames", "frameTotal", "lastHealth", "ammoBefore", "ammoAfter"])
+         {
+            delete shot[field];
+         }
+         shotLines.push(encode(shot));
+         shot = null;
+         if (shotLines.length > SHOT_LIMIT)
+         {
+            shotLines.splice(0, shotLines.length - SHOT_LIMIT);
+         }
+         codeObject.modStorage.save(SHOT_STORE, "{\"shots\":[\n" + shotLines.join(",\n") + "\n]}\n");
+      }
+
+      private function findMeter(node:DisplayObjectContainer, depth:int):Object
+      {
+         if (node == null || depth > 12)
+         {
+            return null;
+         }
+         for (var i:int = 0; i < node.numChildren; i++)
+         {
+            var child:DisplayObject = node.getChildAt(i);
+            if (getQualifiedClassName(child) == "EnemyHealthMeter")
+            {
+               return child;
+            }
+            var found:Object = findMeter(child as DisplayObjectContainer, depth + 1);
+            if (found != null)
+            {
+               return found;
+            }
+         }
+         return null;
+      }
+
+      // The HUD's enemy meter shows one of three bars by target disposition; hostile targets use
+      // MeterBarEnemy_mc. Returns the shown bar's health percentage, or -1 with no target shown.
+      private function enemyHealth():Number
+      {
+         try
+         {
+            if (enemyMeter != null && enemyMeter.visible && enemyMeter.alpha > 0)
+            {
+               for each (var path:String in ["MeterBarEnemy_mc", "MeterBarFriendly_mc", "MeterBar_mc"])
+               {
+                  var meterBar:Object = enemyMeter[path];
+                  if (meterBar != null && meterBar.visible)
+                  {
+                     return Math.round(Number(meterBar.Percent) * 1000) / 10;
+                  }
+               }
+            }
+         }
+         catch (error:Error)
+         {
+         }
+         return -1;
+      }
+
+      private function enemyName():String
+      {
+         try
+         {
+            if (enemyMeter.visible && enemyMeter.alpha > 0)
+            {
+               return String(enemyMeter.DisplayText_mc.DisplayText_tf.text);
+            }
+         }
+         catch (error:Error)
+         {
+         }
+         return "";
+      }
+
+      private function equippedCounts():Object
+      {
+         var counts:Object = {};
+         var reply:* = codeObject.call("Game.GetInventory");
+         if (!(reply is String))
+         {
+            return counts;
+         }
+         var text:String = reply as String;
+         var previous:int = 0;
+         var at:int = text.indexOf(EQUIP_KEY);
+         while (at >= 0)
+         {
+            if (text.charAt(at + EQUIP_KEY.length) != "0")
+            {
+               var nameAt:int = text.lastIndexOf('"name":"', at);
+               var countAt:int = text.lastIndexOf('"count":', at);
+               if (nameAt > previous && countAt > previous)
+               {
+                  counts[text.substring(nameAt + 8, text.indexOf('",', nameAt + 8))] =
+                     Number(text.substring(countAt + 8, text.indexOf(",", countAt)));
+               }
+            }
+            previous = at;
+            at = text.indexOf(EQUIP_KEY, at + EQUIP_KEY.length);
+         }
+         return counts;
+      }
+
+      private static function clockTime():String
+      {
+         var date:Date = new Date();
+         return date.fullYear + "-" + pad(date.month + 1) + "-" + pad(date.date) + " " +
+            pad(date.hours) + ":" + pad(date.minutes) + ":" + pad(date.seconds);
+      }
+
+      private static function pad(value:int):String
+      {
+         return value < 10 ? "0" + value : String(value);
+      }
+
+      private static function encode(value:*):String
+      {
+         if (value == null) return "null";
+         if (value is Boolean) return value ? "true" : "false";
+         if (value is Number) return isFinite(value) ? String(value) : "null";
+         if (value is String)
+         {
+            var text:String = value as String;
+            var out:String = "\"";
+            for (var i:int = 0; i < text.length; i++)
+            {
+               var c:String = text.charAt(i);
+               out += c == "\"" || c == "\\" ? "\\" + c : (text.charCodeAt(i) < 32 ? " " : c);
+            }
+            return out + "\"";
+         }
+         var parts:Array = [];
+         if (value is Array)
+         {
+            for each (var item:* in value) parts.push(encode(item));
+            return "[" + parts.join(",") + "]";
+         }
+         for (var key:String in value) parts.push(encode(key) + ":" + encode(value[key]));
+         return "{" + parts.join(",") + "}";
+      }
+
+      private function startDraw(now:int):void
+      {
+         drawStart = now;
+         lastBarWidth = -1;
+         if (bowType == 2)
+         {
+            earlyMs = firstPerson ? settings.compoundEarlyFirstMs : settings.compoundEarlyThirdMs;
+            fullMs = settings.compoundFullMs;
+         }
+         else
+         {
+            earlyMs = firstPerson ? settings.bowEarlyFirstMs : settings.bowEarlyThirdMs;
+            fullMs = settings.bowFullMs;
+         }
+         if (earlyMs >= fullMs)
+         {
+            earlyMs = 0;
+         }
+         if (shot != null && shot.holdMs == null)
+         {
+            shot.earlyMs = earlyMs;
+            shot.fullMs = fullMs;
+         }
+         bar.visible = true;
+      }
+
+      private function resetDraw():void
+      {
+         drawStart = -1;
+         bar.visible = false;
+      }
+
+      private function renderBar(elapsed:int):void
+      {
+         var fillWidth:int = int(Math.min(1, elapsed / fullMs) * BAR_WIDTH);
+         var earlyReached:Boolean = earlyMs > 0 && elapsed >= earlyMs;
+         if (fillWidth == lastBarWidth && earlyReached == lastEarlyReached)
+         {
+            return;
+         }
+         lastBarWidth = fillWidth;
+         lastEarlyReached = earlyReached;
+
+         var left:int = -BAR_WIDTH / 2;
+         var fillColor:uint = fillWidth == BAR_WIDTH ? 0xA4E97E : (earlyReached ? 0xF4C570 : 0xEEE5C8);
+         bar.graphics.clear();
+         bar.graphics.beginFill(0x101710, 0.86);
+         bar.graphics.drawRect(left - 2, -2, BAR_WIDTH + 4, BAR_HEIGHT + 4);
+         bar.graphics.endFill();
+         if (fillWidth > 0)
+         {
+            bar.graphics.beginFill(fillColor);
+            bar.graphics.drawRect(left, 0, fillWidth, BAR_HEIGHT);
+            bar.graphics.endFill();
+         }
+         if (earlyMs > 0)
+         {
+            var markX:int = left + int(BAR_WIDTH * earlyMs / fullMs);
+            bar.graphics.beginFill(earlyReached ? 0x101710 : 0xF4C570);
+            bar.graphics.drawRect(markX, -3, 2, BAR_HEIGHT + 6);
+            bar.graphics.endFill();
+         }
+      }
+
+      private function readSettings(candidate:Object):void
+      {
+         var stored:* = candidate.modStorage.load(SETTINGS_STORE);
+         if (stored === false)
+         {
+            var fields:Array = [];
+            for (var field:String in settings)
+            {
+               fields.push('  "' + field + '": ' + settings[field]);
+            }
+            fields.sort();
+            candidate.modStorage.save(SETTINGS_STORE, "{\n" + fields.join(",\n") + "\n}\n");
+            return;
+         }
+
+         // xScal validates the JSON. The settings schema is a flat list of integer fields.
+         var source:String = String(stored);
+         readInteger(source, "attackKey", 1, 255);
+         readInteger(source, "profileKey", 1, 255);
+         readInteger(source, "firstPerson", 0, 1);
+         readInteger(source, "bowFullMs", 100, 10000);
+         readInteger(source, "compoundFullMs", 100, 10000);
+         readInteger(source, "bowEarlyThirdMs", 0, 10000);
+         readInteger(source, "bowEarlyFirstMs", 0, 10000);
+         readInteger(source, "compoundEarlyThirdMs", 0, 10000);
+         readInteger(source, "compoundEarlyFirstMs", 0, 10000);
+         readInteger(source, "logShots", 0, 1);
+      }
+
+      private function readInteger(source:String, field:String, min:int, max:int):void
+      {
+         var match:Object = new RegExp('"' + field + '"\\s*:\\s*(\\d+)\\s*(?=[,}])').exec(source);
+         if (match != null)
+         {
+            var value:Number = Number(match[1]);
+            if (value >= min && value <= max)
+            {
+               settings[field] = value;
+            }
+         }
+      }
+   }
+}
