@@ -69,11 +69,12 @@ recovering or something interrupts the draw. Defaults:
 
   Bow        Third-person tick   First-person tick   Full charge
   Regular    670 ms              1,270 ms            1,400 ms
-  Compound   760 ms              Off                 2,000 ms
+  Compound   760 ms              1,340 ms            2,000 ms
 
 Releasing before the tick cancels the draw. Holding past it adds power until
-full charge. The regular-bow ticks are estimates; the third-person compound
-tick was measured in game.
+full charge. The regular-bow ticks are estimates; both compound ticks were
+measured in game. A settings file from an earlier version keeps
+compoundEarlyFirstMs at 0; set it to 1340 for the first-person compound tick.
 
 SETTINGS
 Settings are in Data\modsdata\drawpoint_settings.json, not in an ini file.
@@ -101,7 +102,7 @@ compoundFullMs (100-10000, default 2000)
 bowEarlyThirdMs (0-10000, default 670)
 bowEarlyFirstMs (0-10000, default 1270)
 compoundEarlyThirdMs (0-10000, default 760)
-compoundEarlyFirstMs (0-10000, default 0)
+compoundEarlyFirstMs (0-10000, default 1340)
   Where the amber tick goes, per bow and camera. 0 hides the tick.
 
 logShots (0 or 1, default 0)

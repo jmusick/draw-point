@@ -56,7 +56,7 @@ package
          bowEarlyThirdMs: 670,
          bowEarlyFirstMs: 1270,
          compoundEarlyThirdMs: 760,
-         compoundEarlyFirstMs: 0,
+         compoundEarlyFirstMs: 1340,
          logShots: 0
       };
 

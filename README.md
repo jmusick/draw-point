@@ -22,11 +22,11 @@ Draw Point measures the time since it observed the Attack button go down. The ga
 | Bow | Third-person early tick | First-person early tick | Full charge |
 | --- | --- | --- | --- |
 | Regular | 670 ms | 1,270 ms | 1,400 ms |
-| Compound | 760 ms | Off | 2,000 ms |
+| Compound | 760 ms | 1,340 ms | 2,000 ms |
 
 The early tick marks the shortest hold that fires an arrow. Releasing before it cancels the draw. Holding past it adds power until full charge. The full-charge times come from the game's bow records, which also set a minimum of 30% power per shot for the regular bow and 50% for the compound bow.
 
-The third-person compound tick was measured in game with Burning Love. Holds up to 664 ms never fired, and holds of 762 ms or more always fired. The regular-bow ticks are still estimates, and the first-person compound tick starts disabled until it is measured.
+Both compound ticks were measured in game with Burning Love. In third person, holds up to 664 ms never fired, and holds of 762 ms or more always fired. In first person, holds up to 1,267 ms never fired after a pause, and holds of 1,337 ms or more always fired. The regular-bow ticks are still estimates. A settings file created before 0.2.0 keeps `compoundEarlyFirstMs` at 0, which hides the first-person compound tick. Set it to 1340 to use the measured value.
 
 After Draw Point first loads, edit `Data\modsdata\drawpoint_settings.json` with the game closed to adjust timing or match a remapped button. All durations are in milliseconds. Zero disables an early tick. `attackKey` and `profileKey` use [Windows virtual-key codes](https://learn.microsoft.com/en-us/windows/win32/inputdev/virtual-key-codes). The defaults are left mouse button (1) and F9 (120). Set `firstPerson` to 1 to start with first-person timing. The F9 selection lasts for the current HUD session. On a controller, the right trigger also counts as Attack. Set `attackPad` to 2 if Attack is on the left trigger, or 0 to ignore the controller. F9 has no controller button, so controller players choose the camera profile with `firstPerson`.
 

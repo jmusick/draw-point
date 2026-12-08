@@ -46,10 +46,10 @@ The bar shows the time since Draw Point saw Attack go down; the game does the ac
 [code]
 Bow        Third-person tick   First-person tick   Full charge
 Regular    670 ms              1,270 ms            1,400 ms
-Compound   760 ms              Off                 2,000 ms
+Compound   760 ms              1,340 ms            2,000 ms
 [/code]
 
-Full-charge times come from the game's bow records. The third-person compound tick was measured in game with Burning Love; the regular-bow ticks are estimates for now.
+Full-charge times come from the game's bow records. Both compound ticks were measured in game with Burning Love; the regular-bow ticks are estimates for now. If your settings file is from an earlier version, set compoundEarlyFirstMs to 1340 to get the first-person compound tick.
 
 [size=3][b]Settings[/b][/size]
 Settings are in [i]Data\modsdata\drawpoint_settings.json[/i], not in an ini file. Draw Point creates the file with the defaults the first time the game loads it. Edit it with the game closed. Every value is a whole number; one outside its range is ignored and the default is used. Times are in milliseconds.
@@ -58,7 +58,7 @@ Settings are in [i]Data\modsdata\drawpoint_settings.json[/i], not in an ini file
 [*][b]attackPad[/b] (default 1, right trigger): the controller trigger that counts as Attack. 2 is the left trigger, 0 ignores the controller. F9 has no controller button, so controller players pick the camera profile with firstPerson.
 [*][b]firstPerson[/b] (0 or 1, default 0): 1 starts with first-person timing.
 [*][b]bowFullMs[/b] (default 1400) and [b]compoundFullMs[/b] (default 2000): when the bar turns green.
-[*][b]bowEarlyThirdMs[/b], [b]bowEarlyFirstMs[/b], [b]compoundEarlyThirdMs[/b], [b]compoundEarlyFirstMs[/b] (defaults 670, 1270, 760, 0): where the amber tick goes. 0 hides it.
+[*][b]bowEarlyThirdMs[/b], [b]bowEarlyFirstMs[/b], [b]compoundEarlyThirdMs[/b], [b]compoundEarlyFirstMs[/b] (defaults 670, 1270, 760, 1340): where the amber tick goes. 0 hides it.
 [*][b]logShots[/b] (0 or 1, default 0): 1 records your bow shots in [i]drawpoint_shots.json[/i] (hold time, timing, whether an arrow was spent and the target's health afterward), for checking the timings. The latest 300 shots are kept.
 [/list]
 
