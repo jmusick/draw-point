@@ -322,10 +322,12 @@ package
          var stored:* = codeObject.modStorage.load(SHOT_STORE);
          if (stored is String)
          {
-            // One shot per line keeps old entries reusable without parsing them.
+            // One shot per line keeps old entries reusable without parsing them. The file's first
+            // line, {"shots":[, also starts with a brace; keeping it made every later save invalid
+            // JSON, which xScal refuses to write.
             for each (var line:String in String(stored).split("\n"))
             {
-               if (line.charAt(0) == "{")
+               if (line.charAt(0) == "{" && line.indexOf('{"shots"') != 0)
                {
                   shotLines.push(line.charAt(line.length - 1) == "," ? line.substr(0, line.length - 1) : line);
                }
