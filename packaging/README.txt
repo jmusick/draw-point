@@ -22,9 +22,9 @@ INSTALL
 2. Install HUD Mod Loader as its page says.
 3. Copy DrawPoint.ba2 into your Fallout 76 Data folder, for example
    C:\Program Files (x86)\Steam\steamapps\common\Fallout76\Data
-4. Open Documents\My Games\Fallout 76\Fallout76Custom.ini (or
-   Project76Custom.ini) and add DrawPoint.ba2 to the same archive list as
-   HUDModLoader.ba2, before it. Keep the other entries. For example:
+4. Open Documents\My Games\Fallout 76\Fallout76Custom.ini and add
+   DrawPoint.ba2 to the same archive list as HUDModLoader.ba2, before it.
+   Keep the other entries. For example:
      [Archive]
      sResourceArchive2List=OtherMod.ba2, DrawPoint.ba2, HUDModLoader.ba2
 5. Open Data\hudmodloader.ini and add this line:

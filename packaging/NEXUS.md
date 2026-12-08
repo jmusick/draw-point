@@ -73,7 +73,7 @@ Settings are in [i]Data\modsdata\drawpoint_settings.json[/i], not in an ini file
 [*]Install xScal and the Address Library as xScal's page says. Its [i]dxgi.dll[/i] goes in the game folder, next to [i]Fallout76.exe[/i], not in Data.
 [*]Install HUD Mod Loader as its page says.
 [*]Copy [i]DrawPoint.ba2[/i] into your [i]Fallout76\Data[/i] folder.
-[*]In [i]Documents\My Games\Fallout 76\Fallout76Custom.ini[/i] (or [i]Project76Custom.ini[/i]), add [i]DrawPoint.ba2[/i] to the same archive list as [i]HUDModLoader.ba2[/i], before it:
+[*]In [i]Documents\My Games\Fallout 76\Fallout76Custom.ini[/i], add [i]DrawPoint.ba2[/i] to the same archive list as [i]HUDModLoader.ba2[/i], before it:
 [code]
 [Archive]
 sResourceArchive2List=OtherMod.ba2, DrawPoint.ba2, HUDModLoader.ba2

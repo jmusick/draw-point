@@ -10,7 +10,7 @@ Download it from [Nexus Mods](https://www.nexusmods.com/fallout76/mods/4619) or 
 
 1. Install [HUD Mod Loader](https://www.nexusmods.com/fallout76/mods/3144) and [xScal](https://www.nexusmods.com/fallout76/mods/4183) with the [Address Library](https://www.nexusmods.com/fallout76/mods/4298) for your game build. Draw Point reads the equipped weapon's keywords from xScal's inventory provider. xScal 0.5.39 and a current Address Library provide it.
 2. Copy `DrawPoint.ba2` into the game's `Data` folder.
-3. Add `DrawPoint.ba2` to your existing `[Archive]` list in `Fallout76Custom.ini` or `Project76Custom.ini` in `Documents\My Games\Fallout 76`. Use the same list as your HUD loader and put Draw Point before the loader. Keep any other archive entries.
+3. Add `DrawPoint.ba2` to your existing `[Archive]` list in `Fallout76Custom.ini` in `Documents\My Games\Fallout 76`. Use the same list as your HUD loader and put Draw Point before the loader. Keep any other archive entries.
 4. Add `DrawPoint` on its own line in `Data\hudmodloader.ini`. Restart Fallout 76.
 
 To uninstall, remove the archive and its two INI entries. The settings file can also be removed.
