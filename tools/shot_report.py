@@ -1,10 +1,14 @@
 """Summarize Draw Point's optional shot log (Data/modsdata/drawpoint_shots.json).
 
-Usage: python -I tools/shot_report.py <drawpoint_shots.json> [--session "YYYY-MM-DD HH:MM:SS"] [--shots]
+Usage: python -I tools/shot_report.py <drawpoint_shots.json> [--session "YYYY-MM-DD HH:MM:SS"]
+       [--min-gap MS] [--shots]
 
 Reports, per weapon and camera profile:
   - the fire threshold: the longest hold that did not spend an arrow and the shortest that did,
-    and whether the configured early tick falls between them;
+    and whether the configured early tick falls between them. A miss pressed within --min-gap ms
+    of the previous release is set aside: the game may still have been readying the last arrow, so
+    the real draw was shorter than the logged hold. A rushed hold that fired still counts, since
+    its real draw was no longer than the hold;
   - damage by draw: the first drop in the targeted enemy's health after release, per target,
     grouped by how far the hold reached toward full charge;
   - frame times seen while holding Attack.
@@ -39,6 +43,12 @@ def first_drop(shot):
     return None
 
 
+def is_rushed(shot, min_gap):
+    """True when the press came soon after the previous release. Older shots lack the field."""
+    since = shot.get("sinceReleaseMs")
+    return since is not None and since < min_gap
+
+
 def draw_bucket(hold, full):
     if not full:
         return "?"
@@ -56,6 +66,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("log")
     parser.add_argument("--session", help="only shots from this session start time")
+    parser.add_argument("--min-gap", type=int, default=2000,
+                        help="set aside misses pressed sooner than this many ms after the last release (default 2000)")
     parser.add_argument("--shots", action="store_true", help="also list every shot")
     args = parser.parse_args()
 
@@ -71,12 +83,15 @@ def main():
 
     for (weapon, camera), group in sorted(groups.items()):
         print("\n== %s, %s person: %d shots" % (weapon, camera, len(group)))
-        misses = sorted(s["holdMs"] for s in group if not s.get("fired"))
+        rushed = sorted(s["holdMs"] for s in group if not s.get("fired") and is_rushed(s, args.min_gap))
+        misses = sorted(s["holdMs"] for s in group if not s.get("fired") and not is_rushed(s, args.min_gap))
         hits = sorted(s["holdMs"] for s in group if s.get("fired"))
         early = sorted({s.get("earlyMs") for s in group if s.get("earlyMs") is not None})
         longest_miss = misses[-1] if misses else None
         shortest_hit = hits[0] if hits else None
         print("  no arrow: %s" % (misses or "none"))
+        if rushed:
+            print("  set aside: %s (no arrow, pressed under %d ms after the last release)" % (rushed, args.min_gap))
         print("  fired:    %d shots, shortest %s ms" % (len(hits), shortest_hit))
         overlap = [h for h in hits if longest_miss is not None and h <= longest_miss]
         if overlap:
@@ -117,10 +132,12 @@ def main():
             print("  frames while holding: typical %s ms, slowest %s ms" % (statistics.median(averages), max(frames)))
 
     if args.shots:
-        print("\nat                   weapon                hold  fired  health  first drop  target")
+        print("\nat                   weapon                hold    gap  fired  health  first drop  target")
         for s in shots:
-            print("%-20s %-20s %5d  %-5s  %6s  %10s  %s" % (
-                s.get("at", ""), (s.get("weapon") or s.get("bow"))[:20], s["holdMs"], "yes" if s.get("fired") else "no",
+            gap = s.get("sinceReleaseMs")
+            print("%-20s %-20s %5d  %5s  %-5s  %6s  %10s  %s" % (
+                s.get("at", ""), (s.get("weapon") or s.get("bow"))[:20], s["holdMs"], "-" if gap is None else gap,
+                "yes" if s.get("fired") else "no",
                 s.get("healthAtRelease", ""), first_drop(s) if first_drop(s) is not None else "-", s.get("target", "")))
 
 

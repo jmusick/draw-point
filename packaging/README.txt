@@ -7,6 +7,7 @@ amber tick marks the earliest release that fires an arrow, and the bar turns
 green at full charge. Release Attack to hide it. Regular and compound bows are
 recognized, including Burning Love. Press F9 after changing camera view to
 switch between third- and first-person timing; third-person is used at start.
+The F9 message also names the bow Draw Point sees.
 
 REQUIREMENTS
 - HUD Mod Loader (https://www.nexusmods.com/fallout76/mods/3144), which loads
@@ -30,6 +31,25 @@ INSTALL
 5. Open Data\hudmodloader.ini and add this line:
      DrawPoint
 6. Restart Fallout 76 and draw a bow.
+
+TROUBLESHOOTING
+Draw Point shows a message under the crosshair when it can't work.
+
+Nothing at all, even after pressing F9
+  HUD Mod Loader isn't loading Draw Point. Check install steps 4 and 5.
+"Draw Point: xScal not found" (about 10 seconds after loading in)
+  xScal isn't running. Its dxgi.dll goes next to Fallout76.exe, and it
+  writes xscal.log there when it starts.
+"Draw Point: xScal can't read keys"
+  xScal is running but didn't accept Draw Point's keys. Update xScal.
+"Draw Point: no inventory from xScal"
+  xScal isn't returning your inventory, so Draw Point can't see your bow.
+  Update xScal and the Address Library for your game version.
+F9 names your bow, but no bar appears
+  Draw Point isn't seeing Attack. Set attackKey below if you remapped
+  Attack on the mouse or keyboard, or attackPad if it's on the left trigger.
+F9 says "No bow equipped" while you hold a bow
+  The bow wasn't recognized. Please report it with the bow's name.
 
 AFTER A GAME PATCH
 xScal needs a new Address Library file for each game version. Until it has
@@ -64,7 +84,12 @@ range is ignored and the default is used. Times are in milliseconds.
 attackKey (1-255, default 1 = left mouse button)
 profileKey (1-255, default 120 = F9)
   Windows virtual-key codes. Change attackKey if you remapped Attack. Mouse and
-  keyboard buttons only.
+  keyboard buttons only; see attackPad for controllers.
+
+attackPad (0-2, default 1 = right trigger)
+  The controller trigger that counts as Attack. 2 is the left trigger, and 0
+  ignores the controller. F9 has no controller button, so controller players
+  pick the camera profile with firstPerson.
 
 firstPerson (0 or 1, default 0)
   1 starts with first-person timing. F9 switches for the current session.

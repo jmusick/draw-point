@@ -55,6 +55,7 @@ Full-charge times come from the game's bow records. The third-person compound ti
 Settings are in [i]Data\modsdata\drawpoint_settings.json[/i], not in an ini file. Draw Point creates the file with the defaults the first time the game loads it. Edit it with the game closed. Every value is a whole number; one outside its range is ignored and the default is used. Times are in milliseconds.
 [list]
 [*][b]attackKey[/b] (default 1, left mouse button) and [b]profileKey[/b] (default 120, F9): [url=https://learn.microsoft.com/en-us/windows/win32/inputdev/virtual-key-codes]Windows virtual-key codes[/url]. Change attackKey if you remapped Attack. Mouse and keyboard buttons only.
+[*][b]attackPad[/b] (default 1, right trigger): the controller trigger that counts as Attack. 2 is the left trigger, 0 ignores the controller. F9 has no controller button, so controller players pick the camera profile with firstPerson.
 [*][b]firstPerson[/b] (0 or 1, default 0): 1 starts with first-person timing.
 [*][b]bowFullMs[/b] (default 1400) and [b]compoundFullMs[/b] (default 2000): when the bar turns green.
 [*][b]bowEarlyThirdMs[/b], [b]bowEarlyFirstMs[/b], [b]compoundEarlyThirdMs[/b], [b]compoundEarlyFirstMs[/b] (defaults 670, 1270, 760, 0): where the amber tick goes. 0 hides it.
@@ -80,6 +81,17 @@ sResourceArchive2List=OtherMod.ba2, DrawPoint.ba2, HUDModLoader.ba2
 [/code]
 [*]Add a line with [i]DrawPoint[/i] to [i]Data\hudmodloader.ini[/i].
 [*]Restart the game and draw a bow.
+[/list]
+
+[size=3][b]Troubleshooting[/b][/size]
+Draw Point shows a message under the crosshair when it can't work. Pressing [b]F9[/b] also names the bow it sees.
+[list]
+[*][b]Nothing at all, even after F9:[/b] HUD Mod Loader isn't loading Draw Point. Check the archive list in [i]Fallout76Custom.ini[/i] and the DrawPoint line in [i]Data\hudmodloader.ini[/i].
+[*][b]"xScal not found"[/b] (about 10 seconds after loading in): xScal isn't running. Its [i]dxgi.dll[/i] goes next to [i]Fallout76.exe[/i], and it writes [i]xscal.log[/i] there when it starts.
+[*][b]"xScal can't read keys":[/b] xScal is running but didn't accept Draw Point's keys. Update xScal.
+[*][b]"no inventory from xScal":[/b] Draw Point can't see your bow. Update xScal and the Address Library for your game version.
+[*][b]F9 names your bow, but no bar appears:[/b] Draw Point isn't seeing Attack. Set attackKey if you remapped Attack on the mouse or keyboard, or attackPad if it's on the left trigger.
+[*][b]F9 says "No bow equipped" while you hold a bow:[/b] the bow wasn't recognized. Please report it in the Bugs tab with the bow's name.
 [/list]
 
 [size=3][b]After a game patch[/b][/size]

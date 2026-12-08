@@ -4,7 +4,9 @@ package
    import flash.display.DisplayObjectContainer;
    import flash.display.MovieClip;
    import flash.display.Shape;
+   import flash.filters.GlowFilter;
    import flash.events.Event;
+   import flash.text.AntiAliasType;
    import flash.text.TextField;
    import flash.text.TextFormat;
    import flash.utils.getDefinitionByName;
@@ -31,7 +33,13 @@ package
       private static const KEYWORDS_KEY:String = '"keywords":[';
       private static const HANDLE_KEY:String = '"handle":';
       private static const INVENTORY_POLL_MS:int = 400;
-      private static const PROFILE_NOTICE_MS:int = 1400;
+      // XInput's own trigger dead zone (XINPUT_GAMEPAD_TRIGGER_THRESHOLD), on its 0-255 scale.
+      private static const PAD_TRIGGER_THRESHOLD:int = 30;
+      private static const PROFILE_NOTICE_MS:int = 2200;
+      // Problems are shown once per HUD session, so a missing requirement doesn't go unnoticed.
+      private static const CONNECT_WARN_MS:int = 10000;
+      private static const WARNING_NOTICE_MS:int = 6000;
+      private static const INVENTORY_FAILURE_LIMIT:int = 3;
       private static const BAR_WIDTH:int = 132;
       private static const BAR_HEIGHT:int = 6;
       private static const BAR_Y:int = 587;
@@ -40,6 +48,7 @@ package
 
       private var settings:Object = {
          attackKey: 1,
+         attackPad: 1,
          profileKey: 120,
          firstPerson: 0,
          bowFullMs: 1400,
@@ -56,6 +65,7 @@ package
       private var codeObject:Object;
       private var bar:Shape = new Shape();
       private var notice:TextField = new TextField();
+      private var noticeFormat:TextFormat = new TextFormat("$MAIN_Font_Bold", 18, 0xF4EDD8, true, null, null, null, null, "center");
       private var hudMode:String = "";
       private var sheathed:Boolean;
       private var firstPerson:Boolean;
@@ -78,6 +88,14 @@ package
       private var enemyMeter:Object;
       private var nextMeterSearch:int;
       private var lastFrameAt:int;
+      // When the last logged shot was released. A press soon after it can wait on the previous
+      // arrow, so its hold overstates the draw; the report sets such misses aside.
+      private var lastReleaseAt:int = -1;
+      private var playingSince:int = -1;
+      private var connectProblem:String = "xScal not found";
+      private var connectWarned:Boolean;
+      private var inventoryFailures:int;
+      private var inventoryWarned:Boolean;
 
       public function DrawPoint()
       {
@@ -88,11 +106,17 @@ package
          bar.visible = false;
          addChild(bar);
 
-         notice.defaultTextFormat = new TextFormat("$MAIN_Font", 18, 0xF4EDD8, true, null, null, null, null, "center");
-         notice.x = 830;
+         // The HUD only draws its own fonts as embedded fonts; without embedFonts the text comes
+         // out as unreadable symbols. The glow keeps it readable over bright scenes.
+         notice.embedFonts = true;
+         notice.antiAliasType = AntiAliasType.ADVANCED;
+         notice.defaultTextFormat = noticeFormat;
+         notice.filters = [new GlowFilter(0, 1, 3, 3, 2)];
+         notice.x = 700;
          notice.y = BAR_Y + 12;
-         notice.width = 260;
-         notice.height = 28;
+         notice.width = 520;
+         notice.height = 50;
+         notice.multiline = true;
          notice.selectable = false;
          notice.visible = false;
          addChild(notice);
@@ -132,6 +156,10 @@ package
          resetDraw();
          notice.visible = false;
          noticeUntil = 0;
+         playingSince = -1;
+         connectWarned = false;
+         inventoryFailures = 0;
+         inventoryWarned = false;
       }
 
       private function onHUDMode(event:Object):void
@@ -170,18 +198,22 @@ package
          var candidate:Object = "__SFCodeObj" in gameHUD ? gameHUD.__SFCodeObj : null;
          if (candidate == null || !("modStorage" in candidate) || candidate.modStorage == null)
          {
+            connectProblem = "xScal not found";
             return false;
          }
          readSettings(candidate);
          if (candidate.call("Input.RegisterKey", uint(settings.attackKey)) != true ||
              candidate.call("Input.RegisterKey", uint(settings.profileKey)) != true)
          {
+            connectProblem = "xScal can't read keys";
             return false;
          }
-         attackWasDown = candidate.call("Input.IsKeyPressed", uint(settings.attackKey)) == true;
+         attackWasDown = candidate.call("Input.IsKeyPressed", uint(settings.attackKey)) == true || padAttackDown(candidate);
          profileWasDown = candidate.call("Input.IsKeyPressed", uint(settings.profileKey)) == true;
          firstPerson = settings.firstPerson == 1;
          codeObject = candidate;
+         // Clears a connection warning that is still showing.
+         noticeUntil = 0;
          if (settings.logShots == 1 && shotLines == null)
          {
             loadShotLog();
@@ -194,10 +226,11 @@ package
          var now:int = getTimer();
          if (codeObject == null && !connect(now))
          {
+            warnUnconnected(now);
             return;
          }
 
-         var attackDown:Boolean = codeObject.call("Input.IsKeyPressed", uint(settings.attackKey)) == true;
+         var attackDown:Boolean = codeObject.call("Input.IsKeyPressed", uint(settings.attackKey)) == true || padAttackDown(codeObject);
          var attackPressed:Boolean = attackDown && !attackWasDown;
          attackWasDown = attackDown;
          var profileDown:Boolean = codeObject.call("Input.IsKeyPressed", uint(settings.profileKey)) == true;
@@ -213,8 +246,9 @@ package
          {
             firstPerson = !firstPerson;
             resetDraw();
-            notice.text = firstPerson ? "First-person timing" : "Third-person timing";
-            noticeUntil = now + PROFILE_NOTICE_MS;
+            // The second line tells a player whether their bow was recognized.
+            refreshBow();
+            showNotice((firstPerson ? "First-person timing" : "Third-person timing") + "\n" + bowStatus(), PROFILE_NOTICE_MS, now);
          }
          notice.visible = now < noticeUntil;
 
@@ -246,6 +280,80 @@ package
          }
       }
 
+      // Attack on a controller is a trigger: the right one by default, the left with attackPad 2.
+      // xScal reports the pad as JSON text such as {"connected":true,"lt":0,"rt":255,...}.
+      private function padAttackDown(source:Object):Boolean
+      {
+         if (settings.attackPad == 0)
+         {
+            return false;
+         }
+         var reply:* = source.call("Input.PollGamepad");
+         var trigger:String = settings.attackPad == 2 ? "lt" : "rt";
+         if (reply is String)
+         {
+            var text:String = reply as String;
+            var key:String = '"' + trigger + '":';
+            var at:int = text.indexOf(key);
+            if (at < 0 || text.indexOf('"connected":true') < 0)
+            {
+               return false;
+            }
+            return int(text.substring(at + key.length, text.indexOf(",", at))) >= PAD_TRIGGER_THRESHOLD;
+         }
+         return reply != null && reply.connected == true && int(reply[trigger]) >= PAD_TRIGGER_THRESHOLD;
+      }
+
+      // Without xScal, Draw Point can't read keys or the inventory, so it says so once the player
+      // has been in the world for a while.
+      private function warnUnconnected(now:int):void
+      {
+         if (!playing())
+         {
+            notice.visible = false;
+            return;
+         }
+         if (playingSince < 0)
+         {
+            playingSince = now;
+         }
+         if (!connectWarned && now - playingSince >= CONNECT_WARN_MS)
+         {
+            connectWarned = true;
+            showNotice("Draw Point: " + connectProblem, WARNING_NOTICE_MS, now);
+         }
+         notice.visible = now < noticeUntil;
+      }
+
+      private function showNotice(text:String, ms:int, now:int):void
+      {
+         notice.text = text;
+         // Scaleform can drop the default format when the text changes, so it is set again.
+         notice.setTextFormat(noticeFormat);
+         noticeUntil = now + ms;
+         notice.visible = true;
+      }
+
+      private function bowStatus():String
+      {
+         if (bowType != 0)
+         {
+            return bowName != "" ? bowName : (bowType == 2 ? "Compound bow" : "Bow");
+         }
+         return inventoryFailures > 0 ? "No inventory from xScal" : "No bow equipped";
+      }
+
+      // A few unusable replies in a row mean xScal's inventory provider isn't answering.
+      private function inventoryFailed():void
+      {
+         inventoryFailures++;
+         if (!inventoryWarned && inventoryFailures >= INVENTORY_FAILURE_LIMIT)
+         {
+            inventoryWarned = true;
+            showNotice("Draw Point: no inventory from xScal", WARNING_NOTICE_MS, getTimer());
+         }
+      }
+
       private function refreshBow():void
       {
          // xScal 0.5.39 cannot return the inventory as an AS3 object (Game.GetAS3Object fails to
@@ -253,16 +361,14 @@ package
          // roughly 90 KB reply takes over a second in the game's Scaleform runtime, so this scans
          // the text with native indexOf and reads only the keyword arrays of equipped items.
          var reply:* = codeObject.call("Game.GetInventory");
-         if (!(reply is String))
-         {
-            return;
-         }
          var text:String = reply as String;
-         if (text.indexOf(ITEMS_KEY) < 0)
+         if (text == null || text.indexOf(ITEMS_KEY) < 0)
          {
             // A pending or error reply keeps the last known weapon until the provider is ready.
+            inventoryFailed();
             return;
          }
+         inventoryFailures = 0;
 
          var handle:Number = 0;
          var type:int = 0;
@@ -357,6 +463,7 @@ package
             }
             shot.holdMs = now - shot.pressAt;
             shot.releaseAt = now;
+            lastReleaseAt = now;
             shot.avgFrameMs = Math.round(shot.frameTotal / Math.max(1, shot.frames));
             shot.target = enemyName();
             shot.healthAtRelease = enemyHealth();
@@ -386,7 +493,8 @@ package
          {
             shot = {
                session: shotSession, at: clockTime(), weapon: bowName, bow: bowType == 2 ? "compound" : "regular",
-               firstPerson: firstPerson, pressAt: now, frames: 0, frameTotal: 0,
+               firstPerson: firstPerson, sinceReleaseMs: lastReleaseAt >= 0 ? now - lastReleaseAt : null,
+               pressAt: now, frames: 0, frameTotal: 0,
                slowestFrameMs: 0, healthAtPress: enemyHealth(), ammoBefore: equippedCounts()
             };
          }
@@ -635,6 +743,7 @@ package
          // xScal validates the JSON. The settings schema is a flat list of integer fields.
          var source:String = String(stored);
          readInteger(source, "attackKey", 1, 255);
+         readInteger(source, "attackPad", 0, 2);
          readInteger(source, "profileKey", 1, 255);
          readInteger(source, "firstPerson", 0, 1);
          readInteger(source, "bowFullMs", 100, 10000);

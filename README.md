@@ -2,7 +2,7 @@
 
 Draw Point adds a small bow draw bar below the crosshair in Fallout 76. It fills while you hold Attack. The amber tick marks an estimated early release and the bar turns green at estimated full charge. Release Attack to hide the bar.
 
-Draw Point recognizes regular and compound bows, including Burning Love. Press **F9** to switch between first- and third-person timing profiles after changing camera view. Third-person timing is selected at startup.
+Draw Point recognizes regular and compound bows, including Burning Love. Press **F9** to switch between first- and third-person timing profiles after changing camera view. Third-person timing is selected at startup. The F9 notice also names the bow Draw Point sees, which helps when the bar doesn't show.
 
 Download it from [Nexus Mods](https://www.nexusmods.com/fallout76/mods/4619) or the [GitHub Releases](https://github.com/jmusick/draw-point/releases).
 
@@ -28,13 +28,26 @@ The early tick marks the shortest hold that fires an arrow. Releasing before it 
 
 The third-person compound tick was measured in game with Burning Love. Holds up to 664 ms never fired, and holds of 762 ms or more always fired. The regular-bow ticks are still estimates, and the first-person compound tick starts disabled until it is measured.
 
-After Draw Point first loads, edit `Data\modsdata\drawpoint_settings.json` with the game closed to adjust timing or match a remapped button. All durations are in milliseconds. Zero disables an early tick. `attackKey` and `profileKey` use [Windows virtual-key codes](https://learn.microsoft.com/en-us/windows/win32/inputdev/virtual-key-codes). The defaults are left mouse button (1) and F9 (120). Set `firstPerson` to 1 to start with first-person timing. The F9 selection lasts for the current HUD session. This release reads mouse and keyboard buttons.
+After Draw Point first loads, edit `Data\modsdata\drawpoint_settings.json` with the game closed to adjust timing or match a remapped button. All durations are in milliseconds. Zero disables an early tick. `attackKey` and `profileKey` use [Windows virtual-key codes](https://learn.microsoft.com/en-us/windows/win32/inputdev/virtual-key-codes). The defaults are left mouse button (1) and F9 (120). Set `firstPerson` to 1 to start with first-person timing. The F9 selection lasts for the current HUD session. On a controller, the right trigger also counts as Attack. Set `attackPad` to 2 if Attack is on the left trigger, or 0 to ignore the controller. F9 has no controller button, so controller players choose the camera profile with `firstPerson`.
+
+## Troubleshooting
+
+Draw Point shows a message under the crosshair when it can't work.
+
+| What you see | What it means |
+| --- | --- |
+| Nothing, even after F9 | HUD Mod Loader isn't loading Draw Point. Check `DrawPoint.ba2` in the archive list in `Fallout76Custom.ini` and the `DrawPoint` line in `Data\hudmodloader.ini`. |
+| `Draw Point: xScal not found`, about 10 seconds after loading in | xScal isn't running. Its `dxgi.dll` goes next to `Fallout76.exe`, and it writes `xscal.log` there when it starts. |
+| `Draw Point: xScal can't read keys` | xScal is running but didn't accept Draw Point's keys. Update xScal. |
+| `Draw Point: no inventory from xScal` | xScal isn't returning your inventory, so Draw Point can't see your bow. Update xScal (0.5.39 or later) and the Address Library for your game version. |
+| F9 names your bow, but no bar appears | Draw Point isn't seeing Attack. Set `attackKey` if you remapped Attack on the mouse or keyboard, or `attackPad` if it's on the left trigger. |
+| F9 says `No bow equipped` while you hold a bow | The bow wasn't recognized. Please report it with the bow's name. |
 
 ## Shot log
 
-Set `logShots` to 1 in the settings file to record your bow shots in `Data\modsdata\drawpoint_shots.json`. Draw Point adds the setting with logging off when it creates a new settings file. With an older settings file, add the line `"logShots": 1,` yourself. Each entry records the time, weapon, camera profile, hold time and the timing in use. It also records whether an arrow was spent and the targeted enemy's health from the HUD meter for 2.5 seconds after release. The log keeps the latest 300 shots across sessions.
+Set `logShots` to 1 in the settings file to record your bow shots in `Data\modsdata\drawpoint_shots.json`. Draw Point adds the setting with logging off when it creates a new settings file. With an older settings file, add the line `"logShots": 1,` yourself. Each entry records the time, weapon, camera profile, hold time, the time since the previous shot was released and the timing in use. It also records whether an arrow was spent and the targeted enemy's health from the HUD meter for 2.5 seconds after release. The log keeps the latest 300 shots across sessions.
 
-Run `python -I tools\shot_report.py <path to drawpoint_shots.json>` to summarize it. The report shows the fire threshold for each weapon and camera, checks the early tick against it, and lists damage by draw strength. Other players' damage, damage over time and critical hits also move the health meter, so compare repeated shots on the same target.
+Run `python -I tools\shot_report.py <path to drawpoint_shots.json>` to summarize it. The report shows the fire threshold for each weapon and camera, checks the early tick against it, and lists damage by draw strength. A shot that didn't fire is set aside when it was pressed within 2 seconds of the previous release, because the game may still have been readying the last arrow. Change the window with `--min-gap`. Wait a few seconds between test shots so every miss counts. Other players' damage, damage over time and critical hits also move the health meter, so compare repeated shots on the same target.
 
 ## Build
 
