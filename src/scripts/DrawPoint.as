@@ -33,6 +33,10 @@ package
       private static const KEYWORDS_KEY:String = '"keywords":[';
       private static const HANDLE_KEY:String = '"handle":';
       private static const INVENTORY_POLL_MS:int = 400;
+      // Game.GetInventory blocks the HUD while xScal writes out the whole inventory, so with no bow
+      // equipped an attack press rechecks the weapon at most this often. Firing a gun would
+      // otherwise read the inventory on every shot and stall the game.
+      private static const NO_BOW_RECHECK_MS:int = 5000;
       // XInput's own trigger dead zone (XINPUT_GAMEPAD_TRIGGER_THRESHOLD), on its 0-255 scale.
       private static const PAD_TRIGGER_THRESHOLD:int = 30;
       private static const PROFILE_NOTICE_MS:int = 2200;
@@ -76,6 +80,10 @@ package
       private var noticeUntil:int;
       private var bowHandle:Number;
       private var bowType:int;
+      // When the inventory was last read, and whether the next attack press must read it anyway
+      // because the equipment may have changed (a menu, a holstered weapon, a new connection).
+      private var lastBowCheck:int;
+      private var bowCheckDue:Boolean = true;
       private var drawStart:int = -1;
       private var earlyMs:int;
       private var fullMs:int;
@@ -153,6 +161,7 @@ package
          gameHUD = null;
          dataManager = null;
          codeObject = null;
+         bowCheckDue = true;
          resetDraw();
          notice.visible = false;
          noticeUntil = 0;
@@ -171,6 +180,8 @@ package
             noticeUntil = 0;
             notice.visible = false;
             nextPoll = 0;
+            // The Pip-Boy and the favorites wheel are where weapons usually change.
+            bowCheckDue = true;
          }
       }
 
@@ -180,6 +191,7 @@ package
          if (sheathed)
          {
             resetDraw();
+            bowCheckDue = true;
          }
       }
 
@@ -256,7 +268,11 @@ package
          {
             return;
          }
-         if (attackPressed || (drawStart >= 0 && now >= nextPoll))
+         // A press checks the weapon while a bow is equipped or the equipment may have changed;
+         // otherwise only now and then, so a hotkeyed bow is still found within a few seconds.
+         var checkOnPress:Boolean = attackPressed &&
+            (bowType != 0 || bowCheckDue || now - lastBowCheck >= NO_BOW_RECHECK_MS);
+         if (checkOnPress || (drawStart >= 0 && now >= nextPoll))
          {
             refreshBow();
             nextPoll = now + INVENTORY_POLL_MS;
@@ -361,6 +377,7 @@ package
          // roughly 90 KB reply takes over a second in the game's Scaleform runtime, so this scans
          // the text with native indexOf and reads only the keyword arrays of equipped items.
          var reply:* = codeObject.call("Game.GetInventory");
+         lastBowCheck = getTimer();
          var text:String = reply as String;
          if (text == null || text.indexOf(ITEMS_KEY) < 0)
          {
@@ -369,6 +386,7 @@ package
             return;
          }
          inventoryFailures = 0;
+         bowCheckDue = false;
 
          var handle:Number = 0;
          var type:int = 0;
