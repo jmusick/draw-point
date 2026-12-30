@@ -2,7 +2,7 @@
 
 Draw Point adds a small bow draw bar below the crosshair in Fallout 76. It fills while you hold Attack. The amber tick marks an estimated early release and the bar turns green at estimated full charge. Release Attack to hide the bar.
 
-Draw Point recognizes regular and compound bows, including Burning Love. Press **F9** to switch between first- and third-person timing profiles after changing camera view. Third-person timing is selected at startup. The F9 notice also names the bow Draw Point sees, which helps when the bar doesn't show.
+Draw Point recognizes regular and compound bows, including Burning Love. Press **F9** to switch between first- and third-person timing profiles after changing camera view. Draw Point saves the choice for next time; third-person is the default. The F9 notice also names the bow Draw Point sees, which helps when the bar doesn't show.
 
 Download it from [Nexus Mods](https://www.nexusmods.com/fallout76/mods/4619) or the [GitHub Releases](https://github.com/jmusick/draw-point/releases).
 
@@ -28,7 +28,7 @@ The early tick marks the shortest hold that fires an arrow. Releasing before it 
 
 Both compound ticks were measured in game with Burning Love. In third person, holds up to 664 ms never fired, and holds of 762 ms or more always fired. In first person, holds up to 1,267 ms never fired after a pause, and holds of 1,337 ms or more always fired. The regular-bow ticks are still estimates. A settings file created before 0.2.0 keeps `compoundEarlyFirstMs` at 0, which hides the first-person compound tick. Set it to 1340 to use the measured value.
 
-After Draw Point first loads, edit `Data\modsdata\drawpoint_settings.json` with the game closed to adjust timing or match a remapped button. All durations are in milliseconds. Zero disables an early tick. `attackKey` and `profileKey` use [Windows virtual-key codes](https://learn.microsoft.com/en-us/windows/win32/inputdev/virtual-key-codes). The defaults are left mouse button (1) and F9 (120). Set `firstPerson` to 1 to start with first-person timing. The F9 selection lasts for the current HUD session. On a controller, the right trigger also counts as Attack. Set `attackPad` to 2 if Attack is on the left trigger, or 0 to ignore the controller. F9 has no controller button, so controller players choose the camera profile with `firstPerson`.
+After Draw Point first loads, edit `Data\modsdata\drawpoint_settings.json` with the game closed to adjust timing or match a remapped button. All durations are in milliseconds. Zero disables an early tick. `attackKey` and `profileKey` use [Windows virtual-key codes](https://learn.microsoft.com/en-us/windows/win32/inputdev/virtual-key-codes). The defaults are left mouse button (1) and F9 (120). Set `firstPerson` to 1 to start with first-person timing. Pressing F9 also saves the choice there. On a controller, the right trigger also counts as Attack. Set `attackPad` to 2 if Attack is on the left trigger, or 0 to ignore the controller. F9 has no controller button, so controller players choose the camera profile with `firstPerson`.
 
 ## Troubleshooting
 

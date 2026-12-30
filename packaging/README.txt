@@ -6,8 +6,9 @@ While you hold Attack with a bow, a small bar below the crosshair fills. The
 amber tick marks the earliest release that fires an arrow, and the bar turns
 green at full charge. Release Attack to hide it. Regular and compound bows are
 recognized, including Burning Love. Press F9 after changing camera view to
-switch between third- and first-person timing; third-person is used at start.
-The F9 message also names the bow Draw Point sees.
+switch between third- and first-person timing. The choice is saved for next
+time; third-person is the default. The F9 message also names the bow Draw
+Point sees.
 
 REQUIREMENTS
 - HUD Mod Loader (https://www.nexusmods.com/fallout76/mods/3144), which loads
@@ -97,7 +98,7 @@ attackPad (0-2, default 1 = right trigger)
   pick the camera profile with firstPerson.
 
 firstPerson (0 or 1, default 0)
-  1 starts with first-person timing. F9 switches for the current session.
+  1 starts with first-person timing. Pressing F9 saves your choice here.
 
 bowFullMs (100-10000, default 1400)
 compoundFullMs (100-10000, default 2000)

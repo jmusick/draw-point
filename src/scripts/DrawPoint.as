@@ -319,6 +319,7 @@ package
          if (profilePressed)
          {
             firstPerson = !firstPerson;
+            saveProfile();
             resetDraw();
             // The second line tells a player whether their bow was recognized.
             refreshBow();
@@ -859,13 +860,7 @@ package
          var stored:* = candidate.modStorage.load(SETTINGS_STORE);
          if (stored === false)
          {
-            var fields:Array = [];
-            for (var field:String in settings)
-            {
-               fields.push('  "' + field + '": ' + settings[field]);
-            }
-            fields.sort();
-            candidate.modStorage.save(SETTINGS_STORE, "{\n" + fields.join(",\n") + "\n}\n");
+            writeSettings(candidate);
             return;
          }
 
@@ -882,6 +877,48 @@ package
          readInteger(source, "compoundEarlyThirdMs", 0, 10000);
          readInteger(source, "compoundEarlyFirstMs", 0, 10000);
          readInteger(source, "logShots", 0, 1);
+      }
+
+      private function writeSettings(candidate:Object):void
+      {
+         var fields:Array = [];
+         for (var field:String in settings)
+         {
+            fields.push('  "' + field + '": ' + settings[field]);
+         }
+         fields.sort();
+         candidate.modStorage.save(SETTINGS_STORE, "{\n" + fields.join(",\n") + "\n}\n");
+      }
+
+      // Keeps the F9 choice for the next world. Only firstPerson changes, so a player's own edits
+      // and layout stay as they are.
+      private function saveProfile():void
+      {
+         settings.firstPerson = firstPerson ? 1 : 0;
+         var stored:* = codeObject.modStorage.load(SETTINGS_STORE);
+         if (stored === false)
+         {
+            writeSettings(codeObject);
+            return;
+         }
+         var source:String = stored as String;
+         var open:int = source == null ? -1 : source.indexOf("{");
+         if (open < 0)
+         {
+            return;
+         }
+         var match:Object = new RegExp('"firstPerson"\\s*:\\s*([^,}\\s]+)').exec(source);
+         if (match != null)
+         {
+            var end:int = match.index + String(match[0]).length;
+            source = source.substring(0, end - String(match[1]).length) + settings.firstPerson + source.substring(end);
+         }
+         else
+         {
+            var empty:Boolean = source.substring(open + 1).search(/\S/) == source.substring(open + 1).indexOf("}");
+            source = source.substring(0, open + 1) + '\n  "firstPerson": ' + settings.firstPerson + (empty ? "\n" : ",") + source.substring(open + 1);
+         }
+         codeObject.modStorage.save(SETTINGS_STORE, source);
       }
 
       private function readInteger(source:String, field:String, min:int, max:int):void

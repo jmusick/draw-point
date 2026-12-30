@@ -37,7 +37,7 @@ A small bow draw bar under the crosshair, so you know when to let go.
 [*]An amber tick marks the earliest release that fires an arrow. Let go before it and the draw is cancelled.
 [*]The bar turns green at full charge.
 [*]Recognizes regular and compound bows, including Burning Love.
-[*]Separate third- and first-person timings. Press [b]F9[/b] after changing camera view to switch; third-person is used at start.
+[*]Separate third- and first-person timings. Press [b]F9[/b] after changing camera view to switch. Your choice is saved; third-person is the default.
 [/list]
 
 [size=3][b]Timing[/b][/size]
@@ -56,7 +56,7 @@ Settings are in [i]Data\modsdata\drawpoint_settings.json[/i], not in an ini file
 [list]
 [*][b]attackKey[/b] (default 1, left mouse button) and [b]profileKey[/b] (default 120, F9): [url=https://learn.microsoft.com/en-us/windows/win32/inputdev/virtual-key-codes]Windows virtual-key codes[/url]. Change attackKey if you remapped Attack. Mouse and keyboard buttons only.
 [*][b]attackPad[/b] (default 1, right trigger): the controller trigger that counts as Attack. 2 is the left trigger, 0 ignores the controller. F9 has no controller button, so controller players pick the camera profile with firstPerson.
-[*][b]firstPerson[/b] (0 or 1, default 0): 1 starts with first-person timing.
+[*][b]firstPerson[/b] (0 or 1, default 0): 1 starts with first-person timing. Pressing F9 saves your choice here.
 [*][b]bowFullMs[/b] (default 1400) and [b]compoundFullMs[/b] (default 2000): when the bar turns green.
 [*][b]bowEarlyThirdMs[/b], [b]bowEarlyFirstMs[/b], [b]compoundEarlyThirdMs[/b], [b]compoundEarlyFirstMs[/b] (defaults 670, 1270, 760, 1340): where the amber tick goes. 0 hides it.
 [*][b]logShots[/b] (0 or 1, default 0): 1 records your bow shots in [i]drawpoint_shots.json[/i] (hold time, timing, whether an arrow was spent and the target's health afterward), for checking the timings. The latest 300 shots are kept. Leave it off for normal play, since it can cause stutter.
