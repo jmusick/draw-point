@@ -32,11 +32,23 @@ package
       private static const EQUIP_KEY:String = '"equipState":';
       private static const KEYWORDS_KEY:String = '"keywords":[';
       private static const HANDLE_KEY:String = '"handle":';
-      private static const INVENTORY_POLL_MS:int = 400;
-      // Game.GetInventory blocks the HUD while xScal writes out the whole inventory, so with no bow
-      // equipped an attack press rechecks the weapon at most this often. Firing a gun would
-      // otherwise read the inventory on every shot and stall the game.
-      private static const NO_BOW_RECHECK_MS:int = 5000;
+      private static const WHEEL_STATUS:String = "RadialMenuStatus";
+      // Game.GetInventory blocks the HUD while xScal writes out the whole inventory, so it is never
+      // read because of an attack press. It is read once shortly after something that can change
+      // the weapon: a menu, the favorites wheel, a favorites hotkey, the d-pad or unholstering.
+      private static const SETTLE_MS:int = 500;
+      // A swap can still be waiting on an animation or the server at the first read, so a swap that
+      // shows no change is read once more.
+      private static const SWAP_CONFIRM_MS:int = 2000;
+      private static const FAILED_RETRY_MS:int = 2000;
+      private static const FAILED_RETRY_SLOW_MS:int = 15000;
+      // HUD modes that hide the bar but can't change the weapon. Scoped weapons and VATS go through
+      // them between shots.
+      private static const SAME_WEAPON_MODES:Array = ["DefaultScopeMenu", "CameraScopeMenu", "VATSPlayback", "AutoVanity"];
+      // The game's favorites hotkeys, as virtual-key codes: 1-9, 0, - and =.
+      private static const SWAP_KEYS:Array = [49, 50, 51, 52, 53, 54, 55, 56, 57, 48, 189, 187];
+      // The d-pad's four bits in XInput's button mask.
+      private static const PAD_DPAD_MASK:int = 15;
       // XInput's own trigger dead zone (XINPUT_GAMEPAD_TRIGGER_THRESHOLD), on its 0-255 scale.
       private static const PAD_TRIGGER_THRESHOLD:int = 30;
       private static const PROFILE_NOTICE_MS:int = 2200;
@@ -75,15 +87,22 @@ package
       private var firstPerson:Boolean;
       private var attackWasDown:Boolean = true;
       private var profileWasDown:Boolean = true;
-      private var nextPoll:int;
       private var nextConnect:int;
       private var noticeUntil:int;
       private var bowHandle:Number;
       private var bowType:int;
-      // When the inventory was last read, and whether the next attack press must read it anyway
-      // because the equipment may have changed (a menu, a holstered weapon, a new connection).
-      private var lastBowCheck:int;
-      private var bowCheckDue:Boolean = true;
+      // When to read the inventory next (-1 for not at all), and whether to read it a second time
+      // if the first read shows the same weapon.
+      private var checkAt:int = -1;
+      private var confirmSwap:Boolean;
+      private var lastChangeAt:int;
+      private var menuSeen:Boolean;
+      private var wheelShown:Boolean;
+      private var swapWasDown:Boolean = true;
+      private var padAttack:Boolean;
+      private var padDpad:Boolean;
+      // When the current Attack press began, so a bow found during it still gets its bar.
+      private var pressAt:int = -1;
       private var drawStart:int = -1;
       private var earlyMs:int;
       private var fullMs:int;
@@ -144,6 +163,7 @@ package
          dataManager = getDefinitionByName("Shared.AS3.Data.BSUIDataManager");
          dataManager.Subscribe(HUD_MODE, onHUDMode);
          dataManager.Subscribe(RIGHT_METERS, onRightMeters);
+         dataManager.Subscribe(WHEEL_STATUS, onWheelStatus);
          onHUDMode(dataManager.GetDataFromClient(HUD_MODE));
          onRightMeters(dataManager.GetDataFromClient(RIGHT_METERS));
          addEventListener(Event.ENTER_FRAME, onFrame);
@@ -156,12 +176,16 @@ package
          {
             dataManager.Unsubscribe(HUD_MODE, onHUDMode);
             dataManager.Unsubscribe(RIGHT_METERS, onRightMeters);
+            dataManager.Unsubscribe(WHEEL_STATUS, onWheelStatus);
          }
          // xScal key registrations are process-wide and may be shared with other widgets.
          gameHUD = null;
          dataManager = null;
          codeObject = null;
-         bowCheckDue = true;
+         checkAt = -1;
+         confirmSwap = false;
+         menuSeen = false;
+         wheelShown = false;
          resetDraw();
          notice.visible = false;
          noticeUntil = 0;
@@ -179,19 +203,43 @@ package
             resetDraw();
             noticeUntil = 0;
             notice.visible = false;
-            nextPoll = 0;
-            // The Pip-Boy and the favorites wheel are where weapons usually change.
-            bowCheckDue = true;
+            menuSeen = menuSeen || SAME_WEAPON_MODES.indexOf(hudMode) < 0;
          }
+         else if (menuSeen)
+         {
+            menuSeen = false;
+            weaponMayChange(false);
+         }
+      }
+
+      private function onWheelStatus(event:Object):void
+      {
+         var showing:Boolean = event != null && event.data != null && event.data.isShowing == true;
+         if (wheelShown && !showing)
+         {
+            weaponMayChange(true);
+         }
+         wheelShown = showing;
+      }
+
+      private function weaponMayChange(swap:Boolean):void
+      {
+         lastChangeAt = getTimer();
+         checkAt = lastChangeAt + SETTLE_MS;
+         confirmSwap = confirmSwap || swap;
       }
 
       private function onRightMeters(event:Object):void
       {
+         var wasSheathed:Boolean = sheathed;
          sheathed = event != null && event.data != null && event.data.currentWeaponSheathed == true;
          if (sheathed)
          {
             resetDraw();
-            bowCheckDue = true;
+         }
+         else if (wasSheathed)
+         {
+            weaponMayChange(false);
          }
       }
 
@@ -220,10 +268,17 @@ package
             connectProblem = "xScal can't read keys";
             return false;
          }
-         attackWasDown = candidate.call("Input.IsKeyPressed", uint(settings.attackKey)) == true || padAttackDown(candidate);
+         for each (var key:int in SWAP_KEYS)
+         {
+            candidate.call("Input.RegisterKey", uint(key));
+         }
+         readPad(candidate);
+         attackWasDown = candidate.call("Input.IsKeyPressed", uint(settings.attackKey)) == true || padAttack;
+         swapWasDown = true;
          profileWasDown = candidate.call("Input.IsKeyPressed", uint(settings.profileKey)) == true;
          firstPerson = settings.firstPerson == 1;
          codeObject = candidate;
+         weaponMayChange(false);
          // Clears a connection warning that is still showing.
          noticeUntil = 0;
          if (settings.logShots == 1 && shotLines == null)
@@ -242,12 +297,19 @@ package
             return;
          }
 
-         var attackDown:Boolean = codeObject.call("Input.IsKeyPressed", uint(settings.attackKey)) == true || padAttackDown(codeObject);
+         readPad(codeObject);
+         var attackDown:Boolean = codeObject.call("Input.IsKeyPressed", uint(settings.attackKey)) == true || padAttack;
          var attackPressed:Boolean = attackDown && !attackWasDown;
          attackWasDown = attackDown;
          var profileDown:Boolean = codeObject.call("Input.IsKeyPressed", uint(settings.profileKey)) == true;
          var profilePressed:Boolean = profileDown && !profileWasDown;
          profileWasDown = profileDown;
+         var swapDown:Boolean = padDpad || swapKeyDown();
+         if (swapDown && !swapWasDown)
+         {
+            weaponMayChange(true);
+         }
+         swapWasDown = swapDown;
 
          if (!playing())
          {
@@ -268,14 +330,13 @@ package
          {
             return;
          }
-         // A press checks the weapon while a bow is equipped or the equipment may have changed;
-         // otherwise only now and then, so a hotkeyed bow is still found within a few seconds.
-         var checkOnPress:Boolean = attackPressed &&
-            (bowType != 0 || bowCheckDue || now - lastBowCheck >= NO_BOW_RECHECK_MS);
-         if (checkOnPress || (drawStart >= 0 && now >= nextPoll))
+         if (attackPressed)
          {
-            refreshBow();
-            nextPoll = now + INVENTORY_POLL_MS;
+            pressAt = now;
+         }
+         if (checkAt >= 0 && now >= checkAt)
+         {
+            checkWeapon(now, attackDown);
          }
          if (shotLines != null)
          {
@@ -296,28 +357,77 @@ package
          }
       }
 
-      // Attack on a controller is a trigger: the right one by default, the left with attackPad 2.
-      // xScal reports the pad as JSON text such as {"connected":true,"lt":0,"rt":255,...}.
-      private function padAttackDown(source:Object):Boolean
+      private function checkWeapon(now:int, attackDown:Boolean):void
       {
+         var press:int = pressAt;
+         var handle:Number = bowHandle;
+         var type:int = bowType;
+         checkAt = -1;
+         if (!refreshBow())
+         {
+            checkAt = now + (inventoryFailures < INVENTORY_FAILURE_LIMIT ? FAILED_RETRY_MS : FAILED_RETRY_SLOW_MS);
+            return;
+         }
+         if (confirmSwap && handle == bowHandle && type == bowType)
+         {
+            checkAt = now + SWAP_CONFIRM_MS;
+         }
+         confirmSwap = false;
+         // Attack was pressed after the swap but before this read found the bow.
+         if (attackDown && drawStart < 0 && bowType != 0 && press >= lastChangeAt)
+         {
+            pressAt = press;
+            startDraw(press);
+         }
+      }
+
+      private function swapKeyDown():Boolean
+      {
+         for each (var key:int in SWAP_KEYS)
+         {
+            if (codeObject.call("Input.IsKeyPressed", uint(key)) == true)
+            {
+               return true;
+            }
+         }
+         return false;
+      }
+
+      // Attack on a controller is a trigger: the right one by default, the left with attackPad 2.
+      // The d-pad picks favorites. xScal reports the pad as JSON text such as
+      // {"connected":true,"lt":0,"rt":255,...,"buttons":0}.
+      private function readPad(source:Object):void
+      {
+         padAttack = false;
+         padDpad = false;
          if (settings.attackPad == 0)
          {
-            return false;
+            return;
          }
          var reply:* = source.call("Input.PollGamepad");
          var trigger:String = settings.attackPad == 2 ? "lt" : "rt";
          if (reply is String)
          {
             var text:String = reply as String;
-            var key:String = '"' + trigger + '":';
-            var at:int = text.indexOf(key);
-            if (at < 0 || text.indexOf('"connected":true') < 0)
+            if (text.indexOf('"connected":true') >= 0)
             {
-               return false;
+               padAttack = padNumber(text, trigger) >= PAD_TRIGGER_THRESHOLD;
+               padDpad = (padNumber(text, "buttons") & PAD_DPAD_MASK) != 0;
             }
-            return int(text.substring(at + key.length, text.indexOf(",", at))) >= PAD_TRIGGER_THRESHOLD;
          }
-         return reply != null && reply.connected == true && int(reply[trigger]) >= PAD_TRIGGER_THRESHOLD;
+         else if (reply != null && reply.connected == true)
+         {
+            padAttack = int(reply[trigger]) >= PAD_TRIGGER_THRESHOLD;
+            padDpad = (int(reply.buttons) & PAD_DPAD_MASK) != 0;
+         }
+      }
+
+      private static function padNumber(text:String, field:String):int
+      {
+         var key:String = '"' + field + '":';
+         var at:int = text.indexOf(key);
+         // parseInt stops at the comma or brace after the number.
+         return at < 0 ? 0 : int(parseInt(text.substr(at + key.length, 8), 10));
       }
 
       // Without xScal, Draw Point can't read keys or the inventory, so it says so once the player
@@ -370,23 +480,22 @@ package
          }
       }
 
-      private function refreshBow():void
+      // Returns false when xScal gave no usable inventory; the last known weapon is kept then.
+      private function refreshBow():Boolean
       {
          // xScal 0.5.39 cannot return the inventory as an AS3 object (Game.GetAS3Object fails to
          // dispatch), so Game.GetInventory's JSON text is read instead. A full parse of the
          // roughly 90 KB reply takes over a second in the game's Scaleform runtime, so this scans
          // the text with native indexOf and reads only the keyword arrays of equipped items.
          var reply:* = codeObject.call("Game.GetInventory");
-         lastBowCheck = getTimer();
          var text:String = reply as String;
          if (text == null || text.indexOf(ITEMS_KEY) < 0)
          {
             // A pending or error reply keeps the last known weapon until the provider is ready.
             inventoryFailed();
-            return;
+            return false;
          }
          inventoryFailures = 0;
-         bowCheckDue = false;
 
          var handle:Number = 0;
          var type:int = 0;
@@ -436,6 +545,7 @@ package
             bowHandle = handle;
             bowType = type;
          }
+         return true;
       }
 
       // Optional shot log (logShots = 1) for checking the timing defaults against real play. Each bow
@@ -708,6 +818,7 @@ package
       private function resetDraw():void
       {
          drawStart = -1;
+         pressAt = -1;
          bar.visible = false;
       }
 

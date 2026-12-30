@@ -48,6 +48,10 @@ Nothing at all, even after pressing F9
 F9 names your bow, but no bar appears
   Draw Point isn't seeing Attack. Set attackKey below if you remapped
   Attack on the mouse or keyboard, or attackPad if it's on the left trigger.
+No bar after a hotkey swap, until you press F9
+  Draw Point watches the default favorites keys (1-9, 0, - and =), the
+  favorites wheel and the d-pad. If you remapped a favorites key, press F9 or
+  holster and redraw the bow after swapping to it.
 F9 says "No bow equipped" while you hold a bow
   The bow wasn't recognized. Please report it with the bow's name.
 
@@ -108,7 +112,8 @@ compoundEarlyFirstMs (0-10000, default 1340)
 logShots (0 or 1, default 0)
   1 records your bow shots in Data\modsdata\drawpoint_shots.json: hold time,
   timing in use, whether an arrow was spent and the target's health afterward.
-  It keeps the latest 300 shots. tools\shot_report.py in the GitHub repository
+  It keeps the latest 300 shots. Leave it off for normal play: it reads your
+  inventory around each bow shot, which can cause stutter. tools\shot_report.py in the GitHub repository
   summarizes it.
 
 More detail: https://github.com/jmusick/draw-point#timing-and-controls

@@ -41,11 +41,16 @@ Draw Point shows a message under the crosshair when it can't work.
 | `Draw Point: xScal can't read keys` | xScal is running but didn't accept Draw Point's keys. Update xScal. |
 | `Draw Point: no inventory from xScal` | xScal isn't returning your inventory, so Draw Point can't see your bow. Update xScal (0.5.39 or later) and the Address Library for your game version. |
 | F9 names your bow, but no bar appears | Draw Point isn't seeing Attack. Set `attackKey` if you remapped Attack on the mouse or keyboard, or `attackPad` if it's on the left trigger. |
+| No bar after a hotkey swap, until you press F9 | Draw Point didn't see the swap. It watches the default favorites keys (1-9, 0, - and =), the favorites wheel and the d-pad, so a remapped favorites key isn't noticed. F9, a menu or holstering and redrawing the bow makes it look again. |
 | F9 says `No bow equipped` while you hold a bow | The bow wasn't recognized. Please report it with the bow's name. |
+
+## Performance
+
+xScal returns the whole inventory at once, and reading it can stall the HUD for a moment. Draw Point reads it about half a second after something that can change the weapon: a menu, the favorites wheel, a favorites key, the d-pad, unholstering or loading in. A swap that shows no change is checked once more 2 seconds later. F9 also reads it. Attacking never does, unless the shot log is on.
 
 ## Shot log
 
-Set `logShots` to 1 in the settings file to record your bow shots in `Data\modsdata\drawpoint_shots.json`. Draw Point adds the setting with logging off when it creates a new settings file. With an older settings file, add the line `"logShots": 1,` yourself. Each entry records the time, weapon, camera profile, hold time, the time since the previous shot was released and the timing in use. It also records whether an arrow was spent and the targeted enemy's health from the HUD meter for 2.5 seconds after release. The log keeps the latest 300 shots across sessions.
+Set `logShots` to 1 in the settings file to record your bow shots in `Data\modsdata\drawpoint_shots.json`. Draw Point adds the setting with logging off when it creates a new settings file. With an older settings file, add the line `"logShots": 1,` yourself. Each entry records the time, weapon, camera profile, hold time, the time since the previous shot was released and the timing in use. It also records whether an arrow was spent and the targeted enemy's health from the HUD meter for 2.5 seconds after release. The log keeps the latest 300 shots across sessions. Counting arrows reads the inventory around each bow shot, so leave the log off for normal play.
 
 Run `python -I tools\shot_report.py <path to drawpoint_shots.json>` to summarize it. The report shows the fire threshold for each weapon and camera, checks the early tick against it, and lists damage by draw strength. A shot that didn't fire is set aside when it was pressed within 2 seconds of the previous release, because the game may still have been readying the last arrow. Change the window with `--min-gap`. Wait a few seconds between test shots so every miss counts. Other players' damage, damage over time and critical hits also move the health meter, so compare repeated shots on the same target.
 

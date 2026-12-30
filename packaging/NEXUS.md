@@ -59,7 +59,7 @@ Settings are in [i]Data\modsdata\drawpoint_settings.json[/i], not in an ini file
 [*][b]firstPerson[/b] (0 or 1, default 0): 1 starts with first-person timing.
 [*][b]bowFullMs[/b] (default 1400) and [b]compoundFullMs[/b] (default 2000): when the bar turns green.
 [*][b]bowEarlyThirdMs[/b], [b]bowEarlyFirstMs[/b], [b]compoundEarlyThirdMs[/b], [b]compoundEarlyFirstMs[/b] (defaults 670, 1270, 760, 1340): where the amber tick goes. 0 hides it.
-[*][b]logShots[/b] (0 or 1, default 0): 1 records your bow shots in [i]drawpoint_shots.json[/i] (hold time, timing, whether an arrow was spent and the target's health afterward), for checking the timings. The latest 300 shots are kept.
+[*][b]logShots[/b] (0 or 1, default 0): 1 records your bow shots in [i]drawpoint_shots.json[/i] (hold time, timing, whether an arrow was spent and the target's health afterward), for checking the timings. The latest 300 shots are kept. Leave it off for normal play, since it can cause stutter.
 [/list]
 
 [size=3][b]Requirements[/b][/size]
@@ -91,6 +91,7 @@ Draw Point shows a message under the crosshair when it can't work. Pressing [b]F
 [*][b]"xScal can't read keys":[/b] xScal is running but didn't accept Draw Point's keys. Update xScal.
 [*][b]"no inventory from xScal":[/b] Draw Point can't see your bow. Update xScal and the Address Library for your game version.
 [*][b]F9 names your bow, but no bar appears:[/b] Draw Point isn't seeing Attack. Set attackKey if you remapped Attack on the mouse or keyboard, or attackPad if it's on the left trigger.
+[*][b]No bar after a hotkey swap, until you press F9:[/b] Draw Point watches the default favorites keys (1-9, 0, - and =), the favorites wheel and the d-pad. If you remapped a favorites key, press F9 or holster and redraw the bow after swapping to it.
 [*][b]F9 says "No bow equipped" while you hold a bow:[/b] the bow wasn't recognized. Please report it in the Bugs tab with the bow's name.
 [/list]
 
